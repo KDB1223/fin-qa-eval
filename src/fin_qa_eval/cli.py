@@ -1,4 +1,4 @@
-"""Command line for validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-predictions, and list-evidence."""
+"""Command line for validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-predictions, list-evidence, and list-sources."""
 
 from __future__ import annotations
 
@@ -29,6 +29,11 @@ from fin_qa_eval.list_predictions import (
     collect_list_predictions,
     render_list_predictions_text,
 )
+from fin_qa_eval.list_sources import (
+    KINDS as SOURCE_KINDS,
+    collect_list_sources,
+    render_list_sources_text,
+)
 from fin_qa_eval.loader import LoadError, load_jsonl
 from fin_qa_eval.paths import demo_predictions_path, gold_path, schema_path
 from fin_qa_eval.qc import run_qc
@@ -50,7 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
             "list-items inventories each gold item without grading. "
             "list-distractors inventories 口径 trap figures in distractors[] without grading. "
             "list-predictions inventories a prediction file against the gold set without grading. "
-            "list-evidence inventories each gold item's evidence span and source binding without grading."
+            "list-evidence inventories each gold item's evidence span and source binding without grading. "
+            "list-sources inventories distinct gold source ids and whether shared source_text agrees, without grading."
         ),
     )
     parser.add_argument("--version", action="version", version=f"fin-qa-eval {__version__}")
@@ -305,6 +311,41 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     list_evidence_cmd.set_defaults(func=cmd_list_evidence)
+
+    list_sources_cmd = sub.add_parser(
+        "list-sources",
+        help="Inventory distinct gold source ids and whether source_text agrees",
+    )
+    _add_data_args(list_sources_cmd, default_data=None)
+    list_sources_cmd.add_argument("--format", choices=("text", "json"), default="text")
+    list_sources_cmd.add_argument(
+        "--company",
+        default=None,
+        help="Keep sources whose company matches exactly",
+    )
+    list_sources_cmd.add_argument(
+        "--period",
+        default=None,
+        help="Keep sources whose report_period matches exactly",
+    )
+    list_sources_cmd.add_argument(
+        "--source",
+        default=None,
+        help="Keep the source whose source_id matches exactly",
+    )
+    list_sources_cmd.add_argument(
+        "--id",
+        dest="source_id",
+        default=None,
+        help="Keep the source whose source_id matches exactly",
+    )
+    list_sources_cmd.add_argument(
+        "--kind",
+        choices=SOURCE_KINDS,
+        default=None,
+        help="Keep sources of this kind: consistent, inconsistent, or missing_id",
+    )
+    list_sources_cmd.set_defaults(func=cmd_list_sources)
     return parser
 
 
@@ -595,6 +636,32 @@ def cmd_list_evidence(args: argparse.Namespace, stdout: TextIO) -> int:
         stdout.write("\n")
     else:
         stdout.write(render_list_evidence_text(payload))
+    return 0
+
+
+def cmd_list_sources(args: argparse.Namespace, stdout: TextIO) -> int:
+    """List distinct sources. ``--schema`` is accepted and not loaded.
+
+    Does not grade and does not read a prediction file. Exit 0 after a
+    successful inventory, including filters that match nothing. Does not
+    copy ``source_text`` into the output.
+    """
+
+    data_file = _gold(args)
+    payload = collect_list_sources(
+        load_jsonl(data_file),
+        data_name=_display_path(data_file),
+        company=args.company,
+        period=args.period,
+        source=args.source,
+        source_id=args.source_id,
+        kind=args.kind,
+    )
+    if args.format == "json":
+        json.dump(payload, stdout, ensure_ascii=False, indent=2)
+        stdout.write("\n")
+    else:
+        stdout.write(render_list_sources_text(payload))
     return 0
 
 
