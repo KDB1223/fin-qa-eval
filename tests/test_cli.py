@@ -152,6 +152,34 @@ def test_list_evidence_command(gold_path) -> None:
     assert len(payload["items"]) == 38
 
 
+def test_list_sources_command(gold_path) -> None:
+    buf = io.StringIO()
+    assert main(["list-sources", "--data", str(gold_path)], stdout=buf) == 0
+    text = buf.getvalue()
+    assert "items=38" in text
+    assert "listed=8" in text
+    assert "bound=38" in text
+    assert "consistent=8" in text
+    assert "inconsistent=0" in text
+    assert "missing_id=0" in text
+    assert text.splitlines()[1].startswith("src-xlkj-2024q3 ")
+    assert "【虚构示例" not in text
+    assert "source_text=" not in text
+
+    buf = io.StringIO()
+    assert main(["list-sources", "--data", str(gold_path), "--format", "json"], stdout=buf) == 0
+    payload = json.loads(buf.getvalue())
+    assert payload["summary"]["n"] == 38
+    assert payload["summary"]["n_listed"] == 8
+    assert payload["summary"]["n_items"] == 38
+    assert payload["summary"]["n_consistent"] == 8
+    assert payload["summary"]["n_inconsistent"] == 0
+    assert payload["summary"]["n_missing_id"] == 0
+    assert payload["sources"][0]["source_id"] == "src-xlkj-2024q3"
+    assert len(payload["sources"]) == 8
+    assert "source_text" not in payload["sources"][0]
+
+
 def test_list_predictions_command(gold_path, pred_path) -> None:
     buf = io.StringIO()
     assert main(

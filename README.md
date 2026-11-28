@@ -26,7 +26,7 @@ python3 -m fin_qa_eval report --pred examples/predictions.jsonl --out examples/s
 
 `fin-qa-eval` is the same console script once it is on `PATH`. `examples/quickstart.sh` runs the same steps and checks that the planted bad file exits 1.
 
-`validate` checks the JSON Schema. `qc` adds duplicate detection, evidence containment, and unit anomalies. `stats` inventories gold-set coverage. `list-items` lists each gold item. `list-distractors` lists the 口径 trap figures in `distractors[]`. `list-evidence` lists each gold item's evidence span and source binding. `list-predictions` checks whether a prediction file covers the gold set before grading. `grade` / `report` score a prediction JSONL. Grading does not call a model.
+`validate` checks the JSON Schema. `qc` adds duplicate detection, evidence containment, and unit anomalies. `stats` inventories gold-set coverage. `list-items` lists each gold item. `list-distractors` lists the 口径 trap figures in `distractors[]`. `list-evidence` lists each gold item's evidence span and source binding. `list-sources` inventories distinct source ids and whether their `source_text` agrees. `list-predictions` checks whether a prediction file covers the gold set before grading. `grade` / `report` score a prediction JSONL. Grading does not call a model.
 
 ## Fixture scoreboard
 
@@ -136,6 +136,7 @@ Tolerances: money matches within 0.1% or 1 CNY after conversion to yuan; YoY mat
 | `fin-qa-eval list-items` | Eval file loaded | — |
 | `fin-qa-eval list-distractors` | Eval file loaded | — |
 | `fin-qa-eval list-evidence` | Eval file loaded | — |
+| `fin-qa-eval list-sources` | Eval file loaded | — |
 | `fin-qa-eval list-predictions --pred FILE` | Inventory printed | — |
 
 `grade --format json` and `report` roll scores up by company, period, and metric, and also by 口径 (`scope`, `basis`, `profit_view`, `tax`) and unit. `compare` grades both prediction files offline and reports B-A score deltas, which items improved or regressed, and how primary errors moved. `stats` is an inventory of the gold set, not a grade: companies, metrics, periods, units, 口径 (`scope`, `basis`, `profit_view`, `tax`), language, and refusal boundaries. It does not read a prediction file.
@@ -148,6 +149,8 @@ Tolerances: money matches within 0.1% or 1 CNY after conversion to yuan; YoY mat
 
 `list-evidence` inventories each gold item's evidence binding (source id, evidence span, and whether that span is contained in `source_text`) without grading or reading a prediction file. It does not print `source_text`. Items are walked in file order, one row per item, including a missing or empty evidence span. Containment reuses `evidence_contained` from `qc`: a missing or non-string field is treated as `""`, and an empty span is not contained. `n` is the loaded item count. `n_listed`, `n_with_evidence`, `n_without_evidence`, `n_contained`, `n_not_contained`, and `n_sources` describe the rows that remain. `n_with_evidence` and `n_without_evidence` partition the listed rows, and so do `n_contained` and `n_not_contained`. `n_sources` counts distinct non-empty `source_id` values. `by_source` counts those rows by source id, sorted by count descending, then key ascending; a missing source id is JSON `null`. Filters `--company`, `--metric`, `--period`, `--id`, `--source`, and `--kind` (`with_evidence`, `missing_evidence`, `contained`, `not_contained`) are ANDed exact matches. `not_contained` is a non-empty span that fails containment; an empty or missing span is `missing_evidence`. A filter that matches nothing still exits 0 and prints `no items`. This is an inventory, not a gate: missing or uncontained spans still exit 0. `qc` remains the gate. A load error exits 2. `--format json` prints the summary, filters, source counts, and the listed items. `--schema` is accepted and not used.
 
+`list-sources` inventories distinct gold `source_id` values without grading or reading a prediction file. It does not print `source_text` or the synthetic banner; each row reports `source_chars` only. Rows follow first-seen file order, one per source key, including a single JSON `null` row when `source_id` is missing, empty, or not a string. `company` and `report_period` are that shared string when every item in the group has the same non-null value, and JSON `null` when the field is mixed or missing. `consistent` is true when every item has the same `source_text` value. A missing or non-string `source_text` is one distinct value, so two missing texts are consistent with each other, and a missing text and a string are not. `source_chars` is the length of the shared string when the group is consistent and the text is a string; otherwise it is `0`. `n` is the loaded item count. `n_listed`, `n_items`, `n_consistent`, `n_inconsistent`, and `n_missing_id` describe the sources that remain. `n_items` is how many gold items bind to those sources (`bound` in text). With no filters, `n_listed` is the number of distinct source keys and `n_items` equals `n`. `n_consistent` and `n_inconsistent` partition the listed sources. `n_missing_id` counts listed sources whose `source_id` is JSON `null`. Filters `--company`, `--period`, `--source`, `--id`, and `--kind` (`consistent`, `inconsistent`, `missing_id`) are ANDed exact matches on the source row. `--source` and `--id` both match `source_id`; when both are set, each must match. A filter that matches nothing still exits 0 and prints `no sources`. This is an inventory, not a gate. `qc` remains the gate. A load error exits 2. `--format json` prints the summary, filters, and source rows. `--schema` is accepted and not used.
+
 `list-predictions` inventories a prediction JSONL against the gold set without grading. It does not call a model, write a file, or run the graders, and it does not change scores. Prediction rows stay in file order, including a missing id and a repeated id. `grade` drops a row with no usable id and keeps the last row for a duplicate id; this command lists every row and flags only the later copies. A usable id is a non-empty string. `in_gold` is true only when that id is on a gold item. `unknown` is a usable id that is not in the gold set. `missing_gold` lists gold ids with no usable prediction, in gold file order, and row filters do not hide it. `n_gold`, `n_pred`, `n_gold_covered`, `n_gold_missing`, `n_missing_id`, `n_unknown`, and `n_duplicate` describe the loaded files. `n_listed`, `n_refused`, `n_with_value`, `n_with_evidence`, and `n_in_gold` describe the rows that remain. Refusal uses the grader's `prediction_refused` check. Filters `--id`, `--company`, and `--kind` (`in_gold`, `unknown`, `missing_id`, `duplicate`, `refused`) are ANDed exact matches. A filter that matches nothing still exits 0 and prints `no predictions`. Exit 0 after a successful inventory, including an empty prediction file, unknown ids, or duplicates. `--fail-under` stays on `grade`. A load error exits 2. `--format json` prints the summary, filters, missing gold ids, and the listed rows.
 
 ```bash
@@ -159,6 +162,9 @@ fin-qa-eval list-distractors --reason parent_scope
 fin-qa-eval list-evidence
 fin-qa-eval list-evidence --source src-xlkj-2024q3
 fin-qa-eval list-evidence --kind not_contained
+fin-qa-eval list-sources
+fin-qa-eval list-sources --source src-xlkj-2024q3
+fin-qa-eval list-sources --kind inconsistent
 fin-qa-eval list-predictions --pred examples/predictions.jsonl
 fin-qa-eval list-predictions --pred examples/predictions.jsonl --kind unknown
 fin-qa-eval qc --data data/fixtures/bad_samples.jsonl   # expected exit 1
@@ -192,15 +198,16 @@ src/fin_qa_eval/
   list_items.py gold-set item inventory: id, 口径, answerable/refusal
   list_distractors.py gold-set 口径 trap inventory: reason, value, unit, span
   list_evidence.py gold-set evidence inventory: source id, span, containment
+  list_sources.py gold-set source inventory: source id, company, period, consistency
   list_predictions.py prediction coverage: in-gold, unknown, duplicate, refusal
-  cli.py        validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-evidence, list-predictions
+  cli.py        validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-evidence, list-sources, list-predictions
 ```
 
 The report’s checklist is driven by the error tags actually present, split into data fixes and prompt fixes. It is a short list, not a second model.
 
 ## Tests
 
-GitHub Actions runs pytest on Python 3.10, 3.11, and 3.12, then `validate`, `qc`, `stats`, `list-evidence`, `grade`, `failures`, and `list-predictions`, and asserts that the bad fixture still fails QC. Nothing in CI needs a key.
+GitHub Actions runs pytest on Python 3.10, 3.11, and 3.12, then `validate`, `qc`, `stats`, `list-evidence`, `list-sources`, `grade`, `failures`, and `list-predictions`, and asserts that the bad fixture still fails QC. Nothing in CI needs a key.
 
 ```bash
 pytest
