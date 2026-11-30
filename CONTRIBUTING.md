@@ -20,6 +20,8 @@ fin-qa-eval validate && fin-qa-eval qc
 
 `fin-qa-eval list-sources` inventories distinct gold `source_id` values (company, period, how many items bind to each, and whether those items share the same `source_text`) without grading or reading predictions. It does not print `source_text`.
 
+`fin-qa-eval list-references` lists each gold item's reference answer (value, display, unit, answerable, refusal reason, and whether `requires_calculation` is true) without grading or reading predictions. It does not print the question, source text, evidence span, or distractors.
+
 `fin-qa-eval list-predictions --pred FILE` inventories that prediction file against the gold set (coverage, unknown ids, duplicates, refusals) without grading or writing a score.
 
 `fin-qa-eval failures --pred FILE` lists items that missed full credit, with the gold reference and the prediction that was scored. It exits 0 after a successful inventory, including when every item is full credit (`no failures`). `--fail-under` stays on `grade`.

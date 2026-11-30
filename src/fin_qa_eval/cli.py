@@ -1,4 +1,4 @@
-"""Command line for validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-predictions, list-evidence, and list-sources."""
+"""Command line for validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-predictions, list-evidence, list-sources, and list-references."""
 
 from __future__ import annotations
 
@@ -29,6 +29,11 @@ from fin_qa_eval.list_predictions import (
     collect_list_predictions,
     render_list_predictions_text,
 )
+from fin_qa_eval.list_references import (
+    KINDS as REFERENCE_KINDS,
+    collect_list_references,
+    render_list_references_text,
+)
 from fin_qa_eval.list_sources import (
     KINDS as SOURCE_KINDS,
     collect_list_sources,
@@ -56,7 +61,8 @@ def build_parser() -> argparse.ArgumentParser:
             "list-distractors inventories 口径 trap figures in distractors[] without grading. "
             "list-predictions inventories a prediction file against the gold set without grading. "
             "list-evidence inventories each gold item's evidence span and source binding without grading. "
-            "list-sources inventories distinct gold source ids and whether shared source_text agrees, without grading."
+            "list-sources inventories distinct gold source ids and whether shared source_text agrees, without grading. "
+            "list-references inventories each gold reference answer (value, display, unit, refusal) without grading."
         ),
     )
     parser.add_argument("--version", action="version", version=f"fin-qa-eval {__version__}")
@@ -346,6 +352,49 @@ def build_parser() -> argparse.ArgumentParser:
         help="Keep sources of this kind: consistent, inconsistent, or missing_id",
     )
     list_sources_cmd.set_defaults(func=cmd_list_sources)
+
+    list_references_cmd = sub.add_parser(
+        "list-references",
+        help="Inventory each gold item's reference answer (value, display, unit, refusal)",
+    )
+    _add_data_args(list_references_cmd, default_data=None)
+    list_references_cmd.add_argument("--format", choices=("text", "json"), default="text")
+    list_references_cmd.add_argument(
+        "--company",
+        default=None,
+        help="Keep items whose company matches exactly",
+    )
+    list_references_cmd.add_argument(
+        "--metric",
+        default=None,
+        help="Keep items whose metric matches exactly",
+    )
+    list_references_cmd.add_argument(
+        "--period",
+        default=None,
+        help="Keep items whose report_period matches exactly",
+    )
+    list_references_cmd.add_argument(
+        "--id",
+        dest="item_id",
+        default=None,
+        help="Keep the item with this id",
+    )
+    list_references_cmd.add_argument(
+        "--refusal",
+        default=None,
+        help="Keep items whose reference.refusal_reason matches exactly",
+    )
+    list_references_cmd.add_argument(
+        "--kind",
+        choices=REFERENCE_KINDS,
+        default=None,
+        help=(
+            "Keep items of this kind: answerable, unanswerable, "
+            "calculated, or not_calculated"
+        ),
+    )
+    list_references_cmd.set_defaults(func=cmd_list_references)
     return parser
 
 
@@ -636,6 +685,34 @@ def cmd_list_evidence(args: argparse.Namespace, stdout: TextIO) -> int:
         stdout.write("\n")
     else:
         stdout.write(render_list_evidence_text(payload))
+    return 0
+
+
+def cmd_list_references(args: argparse.Namespace, stdout: TextIO) -> int:
+    """List gold reference answers. ``--schema`` is accepted and not loaded.
+
+    Does not grade and does not read a prediction file. Exit 0 after a
+    successful inventory, including a missing reference, a partial
+    reference, and filters that match nothing. Does not print the question,
+    source text, evidence span, or distractors.
+    """
+
+    data_file = _gold(args)
+    payload = collect_list_references(
+        load_jsonl(data_file),
+        data_name=_display_path(data_file),
+        company=args.company,
+        metric=args.metric,
+        period=args.period,
+        item_id=args.item_id,
+        refusal=args.refusal,
+        kind=args.kind,
+    )
+    if args.format == "json":
+        json.dump(payload, stdout, ensure_ascii=False, indent=2)
+        stdout.write("\n")
+    else:
+        stdout.write(render_list_references_text(payload))
     return 0
 
 
