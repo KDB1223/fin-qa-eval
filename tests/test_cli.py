@@ -180,6 +180,38 @@ def test_list_sources_command(gold_path) -> None:
     assert "source_text" not in payload["sources"][0]
 
 
+def test_list_references_command(gold_path) -> None:
+    buf = io.StringIO()
+    assert main(["list-references", "--data", str(gold_path)], stdout=buf) == 0
+    text = buf.getvalue()
+    assert "items=38" in text
+    assert "listed=38" in text
+    assert "answerable=32" in text
+    assert "unanswerable=6" in text
+    assert "calculated=4" in text
+    assert "not_calculated=34" in text
+    assert "with_value=32" in text
+    assert "without_value=6" in text
+    assert "by_refusal:" in text
+    assert "(none) count=32" in text
+    assert "【虚构示例" not in text
+    assert "question=" not in text
+
+    buf = io.StringIO()
+    assert main(["list-references", "--data", str(gold_path), "--format", "json"], stdout=buf) == 0
+    payload = json.loads(buf.getvalue())
+    assert payload["summary"]["n"] == 38
+    assert payload["summary"]["n_listed"] == 38
+    assert payload["summary"]["n_answerable"] == 32
+    assert payload["summary"]["n_unanswerable"] == 6
+    assert payload["summary"]["n_calculated"] == 4
+    assert payload["summary"]["n_with_value"] == 32
+    assert payload["by_refusal"][0] == {"refusal_reason": None, "count": 32}
+    assert len(payload["items"]) == 38
+    assert payload["items"][0]["value"] == 128.6
+    assert "question" not in payload["items"][0]
+
+
 def test_list_predictions_command(gold_path, pred_path) -> None:
     buf = io.StringIO()
     assert main(

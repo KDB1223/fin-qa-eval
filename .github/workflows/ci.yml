@@ -31,6 +31,8 @@ jobs:
         run: fin-qa-eval list-evidence
       - name: Inventory sources in the shipped eval set
         run: fin-qa-eval list-sources
+      - name: Inventory reference answers in the shipped eval set
+        run: fin-qa-eval list-references
       - name: Grade the fixture predictions
         run: fin-qa-eval grade --pred examples/predictions.jsonl
       - name: Inventory failures in the fixture predictions
