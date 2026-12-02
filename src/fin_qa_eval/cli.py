@@ -1,4 +1,4 @@
-"""Command line for validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-predictions, list-evidence, list-sources, and list-references."""
+"""Command line for validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-predictions, list-evidence, list-sources, list-references, and list-questions."""
 
 from __future__ import annotations
 
@@ -28,6 +28,11 @@ from fin_qa_eval.list_predictions import (
     KINDS,
     collect_list_predictions,
     render_list_predictions_text,
+)
+from fin_qa_eval.list_questions import (
+    KINDS as QUESTION_KINDS,
+    collect_list_questions,
+    render_list_questions_text,
 )
 from fin_qa_eval.list_references import (
     KINDS as REFERENCE_KINDS,
@@ -62,7 +67,8 @@ def build_parser() -> argparse.ArgumentParser:
             "list-predictions inventories a prediction file against the gold set without grading. "
             "list-evidence inventories each gold item's evidence span and source binding without grading. "
             "list-sources inventories distinct gold source ids and whether shared source_text agrees, without grading. "
-            "list-references inventories each gold reference answer (value, display, unit, refusal) without grading."
+            "list-references inventories each gold reference answer (value, display, unit, refusal) without grading. "
+            "list-questions inventories each gold item's question text without grading."
         ),
     )
     parser.add_argument("--version", action="version", version=f"fin-qa-eval {__version__}")
@@ -395,6 +401,41 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     list_references_cmd.set_defaults(func=cmd_list_references)
+
+    list_questions_cmd = sub.add_parser(
+        "list-questions",
+        help="Inventory each gold item's question text",
+    )
+    _add_data_args(list_questions_cmd, default_data=None)
+    list_questions_cmd.add_argument("--format", choices=("text", "json"), default="text")
+    list_questions_cmd.add_argument(
+        "--company",
+        default=None,
+        help="Keep items whose company matches exactly",
+    )
+    list_questions_cmd.add_argument(
+        "--metric",
+        default=None,
+        help="Keep items whose metric matches exactly",
+    )
+    list_questions_cmd.add_argument(
+        "--period",
+        default=None,
+        help="Keep items whose report_period matches exactly",
+    )
+    list_questions_cmd.add_argument(
+        "--id",
+        dest="item_id",
+        default=None,
+        help="Keep the item with this id",
+    )
+    list_questions_cmd.add_argument(
+        "--kind",
+        choices=QUESTION_KINDS,
+        default=None,
+        help="Keep items of this kind: with_question or missing_question",
+    )
+    list_questions_cmd.set_defaults(func=cmd_list_questions)
     return parser
 
 
@@ -713,6 +754,33 @@ def cmd_list_references(args: argparse.Namespace, stdout: TextIO) -> int:
         stdout.write("\n")
     else:
         stdout.write(render_list_references_text(payload))
+    return 0
+
+
+def cmd_list_questions(args: argparse.Namespace, stdout: TextIO) -> int:
+    """List gold question text. ``--schema`` is accepted and not loaded.
+
+    Does not grade and does not read a prediction file. Exit 0 after a
+    successful inventory, including a missing, empty, or whitespace-only
+    question, and filters that match nothing. Does not print source text,
+    evidence span, distractors, or the reference answer.
+    """
+
+    data_file = _gold(args)
+    payload = collect_list_questions(
+        load_jsonl(data_file),
+        data_name=_display_path(data_file),
+        company=args.company,
+        metric=args.metric,
+        period=args.period,
+        item_id=args.item_id,
+        kind=args.kind,
+    )
+    if args.format == "json":
+        json.dump(payload, stdout, ensure_ascii=False, indent=2)
+        stdout.write("\n")
+    else:
+        stdout.write(render_list_questions_text(payload))
     return 0
 
 

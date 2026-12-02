@@ -212,6 +212,40 @@ def test_list_references_command(gold_path) -> None:
     assert "question" not in payload["items"][0]
 
 
+def test_list_questions_command(gold_path) -> None:
+    buf = io.StringIO()
+    assert main(["list-questions", "--data", str(gold_path)], stdout=buf) == 0
+    text = buf.getvalue()
+    assert text.startswith(
+        "list-questions items=38 listed=38 with_question=38 without_question=0\n"
+    )
+    assert "xlkj-2024q3-revenue " in text
+    assert "按合并口径、不含税，星澜科技2024年第三季度营业收入是多少？" in text
+    assert "【虚构示例" not in text
+    assert "source_text=" not in text
+    assert "evidence_span=" not in text
+    assert "distractors=" not in text
+
+    buf = io.StringIO()
+    assert main(["list-questions", "--data", str(gold_path), "--format", "json"], stdout=buf) == 0
+    payload = json.loads(buf.getvalue())
+    assert payload["summary"]["n"] == 38
+    assert payload["summary"]["n_listed"] == 38
+    assert payload["summary"]["n_with_question"] == 38
+    assert payload["summary"]["n_without_question"] == 0
+    assert len(payload["items"]) == 38
+    assert payload["items"][0]["id"] == "xlkj-2024q3-revenue"
+    assert (
+        payload["items"][0]["question"]
+        == "按合并口径、不含税，星澜科技2024年第三季度营业收入是多少？"
+    )
+    assert payload["items"][0]["question_chars"] == 31
+    assert "source_text" not in payload["items"][0]
+    assert "evidence_span" not in payload["items"][0]
+    assert "distractors" not in payload["items"][0]
+    assert "reference" not in payload["items"][0]
+
+
 def test_list_predictions_command(gold_path, pred_path) -> None:
     buf = io.StringIO()
     assert main(
