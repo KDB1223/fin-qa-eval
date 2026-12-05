@@ -246,6 +246,46 @@ def test_list_questions_command(gold_path) -> None:
     assert "reference" not in payload["items"][0]
 
 
+def test_list_conventions_command(gold_path) -> None:
+    buf = io.StringIO()
+    assert main(["list-conventions", "--data", str(gold_path)], stdout=buf) == 0
+    text = buf.getvalue()
+    assert text.startswith(
+        "list-conventions items=38 listed=38 with_convention=38 without_convention=0\n"
+    )
+    assert "by_scope:\n  consolidated n=36\n  parent n=2\n" in text
+    assert "by_profit_view:\n  (none) n=24\n  attributable n=13\n  net n=1\n" in text
+    assert "by_tax:\n  (none) n=22\n  ex_tax n=16\n" in text
+    assert "xlkj-2024q3-revenue " in text
+    assert "profit_view=(none)" in text
+    assert "tax=ex_tax" in text
+    assert "【虚构示例" not in text
+    assert "question=" not in text
+    assert "source_text=" not in text
+
+    buf = io.StringIO()
+    assert main(["list-conventions", "--data", str(gold_path), "--format", "json"], stdout=buf) == 0
+    payload = json.loads(buf.getvalue())
+    assert payload["summary"]["n"] == 38
+    assert payload["summary"]["n_listed"] == 38
+    assert payload["summary"]["n_with_convention"] == 38
+    assert payload["summary"]["n_without_convention"] == 0
+    assert payload["by_scope"][0] == {"key": "consolidated", "n": 36}
+    assert payload["by_profit_view"][0] == {"key": None, "n": 24}
+    assert payload["by_tax"][0] == {"key": None, "n": 22}
+    assert len(payload["by_combo"]) == 7
+    assert len(payload["items"]) == 38
+    assert payload["items"][0]["id"] == "xlkj-2024q3-revenue"
+    assert payload["items"][0]["scope"] == "consolidated"
+    assert payload["items"][0]["profit_view"] is None
+    assert payload["items"][0]["tax"] == "ex_tax"
+    assert "question" not in payload["items"][0]
+    assert "source_text" not in payload["items"][0]
+    assert "evidence_span" not in payload["items"][0]
+    assert "distractors" not in payload["items"][0]
+    assert "reference" not in payload["items"][0]
+
+
 def test_list_predictions_command(gold_path, pred_path) -> None:
     buf = io.StringIO()
     assert main(

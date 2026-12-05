@@ -1,4 +1,4 @@
-"""Command line for validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-predictions, list-evidence, list-sources, list-references, and list-questions."""
+"""Command line for validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-predictions, list-evidence, list-sources, list-references, list-questions, and list-conventions."""
 
 from __future__ import annotations
 
@@ -17,6 +17,11 @@ from fin_qa_eval.compare import (
 )
 from fin_qa_eval.failures import collect_failures, render_failures_text
 from fin_qa_eval.graders import grade
+from fin_qa_eval.list_conventions import (
+    KINDS as CONVENTION_KINDS,
+    collect_list_conventions,
+    render_list_conventions_text,
+)
 from fin_qa_eval.list_distractors import collect_list_distractors, render_list_distractors_text
 from fin_qa_eval.list_evidence import (
     KINDS as EVIDENCE_KINDS,
@@ -68,7 +73,8 @@ def build_parser() -> argparse.ArgumentParser:
             "list-evidence inventories each gold item's evidence span and source binding without grading. "
             "list-sources inventories distinct gold source ids and whether shared source_text agrees, without grading. "
             "list-references inventories each gold reference answer (value, display, unit, refusal) without grading. "
-            "list-questions inventories each gold item's question text without grading."
+            "list-questions inventories each gold item's question text without grading. "
+            "list-conventions inventories each gold item's 口径 (scope, basis, profit_view, tax) without grading."
         ),
     )
     parser.add_argument("--version", action="version", version=f"fin-qa-eval {__version__}")
@@ -436,6 +442,65 @@ def build_parser() -> argparse.ArgumentParser:
         help="Keep items of this kind: with_question or missing_question",
     )
     list_questions_cmd.set_defaults(func=cmd_list_questions)
+
+    list_conventions_cmd = sub.add_parser(
+        "list-conventions",
+        help="Inventory each gold item's 口径 (scope, basis, profit_view, tax)",
+    )
+    _add_data_args(list_conventions_cmd, default_data=None)
+    list_conventions_cmd.add_argument("--format", choices=("text", "json"), default="text")
+    list_conventions_cmd.add_argument(
+        "--company",
+        default=None,
+        help="Keep items whose company matches exactly",
+    )
+    list_conventions_cmd.add_argument(
+        "--metric",
+        default=None,
+        help="Keep items whose metric matches exactly",
+    )
+    list_conventions_cmd.add_argument(
+        "--period",
+        default=None,
+        help="Keep items whose report_period matches exactly",
+    )
+    list_conventions_cmd.add_argument(
+        "--id",
+        dest="item_id",
+        default=None,
+        help="Keep the item with this id",
+    )
+    list_conventions_cmd.add_argument(
+        "--scope",
+        default=None,
+        help="Keep items whose scope matches exactly",
+    )
+    list_conventions_cmd.add_argument(
+        "--basis",
+        default=None,
+        help="Keep items whose basis matches exactly",
+    )
+    list_conventions_cmd.add_argument(
+        "--profit-view",
+        dest="profit_view",
+        default=None,
+        help="Keep items whose profit_view matches exactly",
+    )
+    list_conventions_cmd.add_argument(
+        "--tax",
+        default=None,
+        help="Keep items whose tax matches exactly",
+    )
+    list_conventions_cmd.add_argument(
+        "--kind",
+        choices=CONVENTION_KINDS,
+        default=None,
+        help=(
+            "Keep items of this kind: with_convention, missing_convention, "
+            "has_profit_view, null_profit_view, has_tax, or null_tax"
+        ),
+    )
+    list_conventions_cmd.set_defaults(func=cmd_list_conventions)
     return parser
 
 
@@ -781,6 +846,38 @@ def cmd_list_questions(args: argparse.Namespace, stdout: TextIO) -> int:
         stdout.write("\n")
     else:
         stdout.write(render_list_questions_text(payload))
+    return 0
+
+
+def cmd_list_conventions(args: argparse.Namespace, stdout: TextIO) -> int:
+    """List gold 口径. ``--schema`` is accepted and not loaded.
+
+    Does not grade and does not read a prediction file. Exit 0 after a
+    successful inventory, including a missing, null, or non-object
+    convention, and filters that match nothing. Does not print the
+    question, source text, evidence span, distractors, or the reference
+    answer.
+    """
+
+    data_file = _gold(args)
+    payload = collect_list_conventions(
+        load_jsonl(data_file),
+        data_name=_display_path(data_file),
+        company=args.company,
+        metric=args.metric,
+        period=args.period,
+        item_id=args.item_id,
+        scope=args.scope,
+        basis=args.basis,
+        profit_view=args.profit_view,
+        tax=args.tax,
+        kind=args.kind,
+    )
+    if args.format == "json":
+        json.dump(payload, stdout, ensure_ascii=False, indent=2)
+        stdout.write("\n")
+    else:
+        stdout.write(render_list_conventions_text(payload))
     return 0
 
 
