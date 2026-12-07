@@ -37,6 +37,8 @@ jobs:
         run: fin-qa-eval list-questions
       - name: Inventory conventions in the shipped eval set
         run: fin-qa-eval list-conventions
+      - name: Inventory units in the shipped eval set
+        run: fin-qa-eval list-units
       - name: Grade the fixture predictions
         run: fin-qa-eval grade --pred examples/predictions.jsonl
       - name: Inventory failures in the fixture predictions

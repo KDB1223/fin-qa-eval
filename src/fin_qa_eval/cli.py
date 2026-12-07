@@ -1,4 +1,4 @@
-"""Command line for validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-predictions, list-evidence, list-sources, list-references, list-questions, and list-conventions."""
+"""Command line for validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-predictions, list-evidence, list-sources, list-references, list-questions, list-conventions, and list-units."""
 
 from __future__ import annotations
 
@@ -21,6 +21,11 @@ from fin_qa_eval.list_conventions import (
     KINDS as CONVENTION_KINDS,
     collect_list_conventions,
     render_list_conventions_text,
+)
+from fin_qa_eval.list_units import (
+    KINDS as UNIT_KINDS,
+    collect_list_units,
+    render_list_units_text,
 )
 from fin_qa_eval.list_distractors import collect_list_distractors, render_list_distractors_text
 from fin_qa_eval.list_evidence import (
@@ -74,7 +79,8 @@ def build_parser() -> argparse.ArgumentParser:
             "list-sources inventories distinct gold source ids and whether shared source_text agrees, without grading. "
             "list-references inventories each gold reference answer (value, display, unit, refusal) without grading. "
             "list-questions inventories each gold item's question text without grading. "
-            "list-conventions inventories each gold item's 口径 (scope, basis, profit_view, tax) without grading."
+            "list-conventions inventories each gold item's 口径 (scope, basis, profit_view, tax) without grading. "
+            "list-units inventories each gold item's asked unit and reference unit, including conversion items, without grading."
         ),
     )
     parser.add_argument("--version", action="version", version=f"fin-qa-eval {__version__}")
@@ -501,6 +507,56 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     list_conventions_cmd.set_defaults(func=cmd_list_conventions)
+
+    list_units_cmd = sub.add_parser(
+        "list-units",
+        help="Inventory each gold item's asked unit and reference unit, including conversion items",
+    )
+    _add_data_args(list_units_cmd, default_data=None)
+    list_units_cmd.add_argument("--format", choices=("text", "json"), default="text")
+    list_units_cmd.add_argument(
+        "--company",
+        default=None,
+        help="Keep items whose company matches exactly",
+    )
+    list_units_cmd.add_argument(
+        "--metric",
+        default=None,
+        help="Keep items whose metric matches exactly",
+    )
+    list_units_cmd.add_argument(
+        "--period",
+        default=None,
+        help="Keep items whose report_period matches exactly",
+    )
+    list_units_cmd.add_argument(
+        "--id",
+        dest="item_id",
+        default=None,
+        help="Keep the item with this id",
+    )
+    list_units_cmd.add_argument(
+        "--unit",
+        default=None,
+        help="Keep items whose unit matches exactly",
+    )
+    list_units_cmd.add_argument(
+        "--reference-unit",
+        dest="reference_unit",
+        default=None,
+        help="Keep items whose reference.unit matches exactly",
+    )
+    list_units_cmd.add_argument(
+        "--kind",
+        choices=UNIT_KINDS,
+        default=None,
+        help=(
+            "Keep items of this kind: with_unit, missing_unit, "
+            "with_reference_unit, missing_reference_unit, same_unit, "
+            "conversion, incomplete, money, or percent"
+        ),
+    )
+    list_units_cmd.set_defaults(func=cmd_list_units)
     return parser
 
 
@@ -878,6 +934,36 @@ def cmd_list_conventions(args: argparse.Namespace, stdout: TextIO) -> int:
         stdout.write("\n")
     else:
         stdout.write(render_list_conventions_text(payload))
+    return 0
+
+
+def cmd_list_units(args: argparse.Namespace, stdout: TextIO) -> int:
+    """List gold units. ``--schema`` is accepted and not loaded.
+
+    Does not grade and does not read a prediction file. Exit 0 after a
+    successful inventory, including a missing unit, a missing reference,
+    a conversion item, and filters that match nothing. Does not print the
+    question, source text, evidence span, distractors, or the reference
+    answer.
+    """
+
+    data_file = _gold(args)
+    payload = collect_list_units(
+        load_jsonl(data_file),
+        data_name=_display_path(data_file),
+        company=args.company,
+        metric=args.metric,
+        period=args.period,
+        item_id=args.item_id,
+        unit=args.unit,
+        reference_unit=args.reference_unit,
+        kind=args.kind,
+    )
+    if args.format == "json":
+        json.dump(payload, stdout, ensure_ascii=False, indent=2)
+        stdout.write("\n")
+    else:
+        stdout.write(render_list_units_text(payload))
     return 0
 
 

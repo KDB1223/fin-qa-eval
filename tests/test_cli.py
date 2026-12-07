@@ -286,6 +286,53 @@ def test_list_conventions_command(gold_path) -> None:
     assert "reference" not in payload["items"][0]
 
 
+def test_list_units_command(gold_path) -> None:
+    buf = io.StringIO()
+    assert main(["list-units", "--data", str(gold_path)], stdout=buf) == 0
+    text = buf.getvalue()
+    assert text.startswith(
+        "list-units items=38 listed=38 with_unit=38 without_unit=0 "
+        "same_unit=32 conversion=0 incomplete=6\n"
+    )
+    assert "by_unit:\n  CNY_hundred_million n=26\n  percent n=10\n  CNY_ten_thousand n=2\n" in text
+    assert (
+        "by_reference_unit:\n  CNY_hundred_million n=21\n  percent n=9\n  (none) n=6\n" in text
+    )
+    assert "xlkj-2024q3-revenue " in text
+    assert "unit=CNY_hundred_million" in text
+    assert "reference_unit=CNY_hundred_million" in text
+    assert "reference_unit=(none)" in text
+    assert "【虚构示例" not in text
+    assert "question=" not in text
+    assert "source_text=" not in text
+
+    buf = io.StringIO()
+    assert main(["list-units", "--data", str(gold_path), "--format", "json"], stdout=buf) == 0
+    payload = json.loads(buf.getvalue())
+    assert payload["summary"]["n"] == 38
+    assert payload["summary"]["n_listed"] == 38
+    assert payload["summary"]["n_with_unit"] == 38
+    assert payload["summary"]["n_without_unit"] == 0
+    assert payload["summary"]["n_same_unit"] == 32
+    assert payload["summary"]["n_conversion"] == 0
+    assert payload["summary"]["n_incomplete"] == 6
+    assert payload["by_unit"][0] == {"key": "CNY_hundred_million", "n": 26}
+    assert payload["by_reference_unit"][2] == {"key": None, "n": 6}
+    assert len(payload["by_combo"]) == 5
+    assert len(payload["items"]) == 38
+    assert payload["items"][0]["id"] == "xlkj-2024q3-revenue"
+    assert payload["items"][0]["unit"] == "CNY_hundred_million"
+    assert payload["items"][0]["reference_unit"] == "CNY_hundred_million"
+    assert "question" not in payload["items"][0]
+    assert "source_text" not in payload["items"][0]
+    assert "evidence_span" not in payload["items"][0]
+    assert "distractors" not in payload["items"][0]
+    assert "reference" not in payload["items"][0]
+    assert "value" not in payload["items"][0]
+    assert "display" not in payload["items"][0]
+    assert "refusal_reason" not in payload["items"][0]
+
+
 def test_list_predictions_command(gold_path, pred_path) -> None:
     buf = io.StringIO()
     assert main(
