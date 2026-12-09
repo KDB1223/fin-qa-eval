@@ -333,6 +333,47 @@ def test_list_units_command(gold_path) -> None:
     assert "refusal_reason" not in payload["items"][0]
 
 
+def test_list_tags_command(gold_path) -> None:
+    buf = io.StringIO()
+    assert main(["list-tags", "--data", str(gold_path)], stdout=buf) == 0
+    text = buf.getvalue()
+    assert text.startswith(
+        "list-tags items=38 listed=38 with_tags=38 without_tags=0 "
+        "tag_occurrences=48 distinct_tags=11\n"
+    )
+    assert "by_tag:\n  core n=21\n" in text
+    assert (
+        "by_prefix:\n  core n=21\n  boundary n=20\n  calc n=4\n  bilingual n=1\n" in text
+    )
+    assert "xlkj-2024q3-revenue " in text
+    assert "tags=core,boundary:scope_distractor" in text
+    assert "【虚构示例" not in text
+    assert "question=" not in text
+    assert "source_text=" not in text
+    assert "notes=" not in text
+
+    buf = io.StringIO()
+    assert main(["list-tags", "--data", str(gold_path), "--format", "json"], stdout=buf) == 0
+    payload = json.loads(buf.getvalue())
+    assert payload["summary"]["n"] == 38
+    assert payload["summary"]["n_listed"] == 38
+    assert payload["summary"]["n_with_tags"] == 38
+    assert payload["summary"]["n_without_tags"] == 0
+    assert payload["summary"]["n_tag_occurrences"] == 48
+    assert payload["summary"]["n_distinct_tags"] == 11
+    assert payload["by_tag"][0] == {"key": "core", "n": 21}
+    assert payload["by_prefix"][0] == {"key": "core", "n": 21}
+    assert payload["by_prefix"][1] == {"key": "boundary", "n": 20}
+    assert len(payload["items"]) == 38
+    assert payload["items"][0]["id"] == "xlkj-2024q3-revenue"
+    assert payload["items"][0]["tags"] == ["core", "boundary:scope_distractor"]
+    assert payload["items"][0]["n_tags"] == 2
+    assert "question" not in payload["items"][0]
+    assert "source_text" not in payload["items"][0]
+    assert "notes" not in payload["items"][0]
+    assert "reference" not in payload["items"][0]
+
+
 def test_list_predictions_command(gold_path, pred_path) -> None:
     buf = io.StringIO()
     assert main(

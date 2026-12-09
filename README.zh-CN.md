@@ -43,6 +43,7 @@ python3 -m fin_qa_eval report --pred examples/predictions.jsonl --out examples/s
 | `list-questions` | 逐条列出金标的题目原文和字符数，不打分，也不读预测 |
 | `list-conventions` | 逐条列出金标口径（scope、basis、profit_view、tax）及计数，不打分，也不读预测 |
 | `list-units` | 逐条列出金标要的单位和参考答案单位，并标明是否换算，不打分，也不读预测 |
+| `list-tags` | 逐条列出金标标签（tags）及按标签、前缀的计数，不打分，也不读预测 |
 | `list-predictions` | 对照金标清点预测文件的覆盖、未知 id、重复 id 和拒答，不打分 |
 
 ```bash
@@ -68,6 +69,8 @@ python3 -m fin_qa_eval compare --pred-a examples/predictions.jsonl --pred-b exam
 `list-conventions` 按文件顺序逐条列出金标的口径（`scope`、`basis`、`profit_view`、`tax`），不打分，也不读预测文件。它不打印 `question`、`source_text`、`evidence_span`、`distractors` 和参考答案，也不从题目原文或 `field_conventions.yaml` 里的指标默认值编造口径。`convention` 缺失、为 `null`，或不是对象的题目也会占一行。`convention` 是对象时，这四个字段沿用可选字符串规则：JSON 字符串原样保留，缺失或 `null` 是 JSON `null`，不是字符串时用 `str` 转成字符串。空对象也算有口径。`convention` 缺失、为 `null` 或不是对象时，四个字段都是 JSON `null`，这一行算没有口径。`n` 是读入的题目数。`n_listed`、`n_with_convention`、`n_without_convention` 统计筛完后的行。有口径和没有口径把列出的行分成两半。不加筛选时，`n` 等于 `n_listed`。`by_scope`、`by_basis`、`by_profit_view`、`by_tax` 只统计列出的行，次数从高到低，次数相同再按键名排序；缺失的键是 JSON `null`，排序时当作空字符串。`by_combo` 统计列出的行里不同的口径四元组，字段顺序是 `scope`、`basis`、`profit_view`、`tax`、`n`，排序同样是次数从高到低，然后按这四个字段升序，`null` 当作空字符串。`--company`、`--metric`、`--period`、`--id`、`--scope`、`--basis`、`--profit-view`、`--tax`、`--kind`（`with_convention`、`missing_convention`、`has_profit_view`、`null_profit_view`、`has_tax`、`null_tax`）同时给出时取交集，比较的是已经规范化的字段。`has_profit_view` 和 `has_tax` 只保留非空字符串；`null_profit_view` 和 `null_tax` 是其余行，包括口径缺失。字段为 `null` 时，不会匹配字符串 `null` 或 `(none)`，要用上面的 kind 来选空的 `profit_view` 或 `tax`。筛完没有题目也退出 0，并打印 `no conventions`。这是清单，不是门禁：口径缺失仍退出 0，门禁仍是 `qc`。读文件失败退出 2。`--format json` 输出汇总、筛选条件、直方图和列出的题目。`--schema` 可以传入，但这条命令不用它。
 
 `list-units` 按文件顺序逐条列出金标要的单位（题目上的 `unit`）和参考答案的 `reference.unit`，并标明两者是否相同，不打分，也不读预测文件。它不打印 `question`、`source_text`、`evidence_span`、`distractors` 和参考答案（数值、展示文本、拒答原因），也不从题目原文、展示字符串或 `units.py` 的金额解析里编造单位。题目单位缺失、为 `null` 或不是字符串，以及 `reference` 缺失、不是对象或只写了一部分的题目，也会占一行。`id`、`company`、`report_period`、`metric`、`unit`、`reference_unit` 沿用可选字符串规则：JSON 字符串原样保留，缺失或 `null` 是 JSON `null`，不是字符串时用 `str` 转成字符串。`reference` 缺失、为 `null` 或不是对象时，`reference_unit` 是 JSON `null`。只有规范化之后是非空字符串，才算有单位。`n` 是读入的题目数。`n_listed`、`n_with_unit`、`n_without_unit`、`n_with_reference_unit`、`n_without_reference_unit`、`n_same_unit`、`n_conversion`、`n_incomplete` 统计筛完后的行。有单位和没有单位把列出的行分成两半，有参考单位和没有参考单位也一样。`n_same_unit` 是两个单位都是非空字符串且相等。`n_conversion` 是两个都非空且不同，例如题目问万元、参考答案是亿元。`n_incomplete` 是题目单位或参考单位缺失或为空。这三项把列出的行分成三份。不加筛选时，`n` 等于 `n_listed`。`by_unit` 和 `by_reference_unit` 只统计列出的行，次数从高到低，次数相同再按键名排序；缺失的键是 JSON `null`，排序时当作空字符串。`by_combo` 统计列出的行里不同的（`unit`，`reference_unit`）组合，字段顺序是 `unit`、`reference_unit`、`n`，排序同样是次数从高到低，然后按这两个字段升序，`null` 当作空字符串。`--company`、`--metric`、`--period`、`--id`、`--unit`、`--reference-unit`、`--kind`（`with_unit`、`missing_unit`、`with_reference_unit`、`missing_reference_unit`、`same_unit`、`conversion`、`incomplete`、`money`、`percent`）同时给出时取交集，比较的是已经规范化的字段。`money` 和 `percent` 用 `is_money`、`is_percent` 判断题目单位；缺失、空字符串或未知单位两边都不是。字段为 `null` 时，不会匹配字符串 `null` 或 `(none)`。筛完没有题目也退出 0，并打印 `no units`。这是清单，不是门禁：单位缺失、参考答案缺失，或这是一道单位换算题，仍退出 0，门禁仍是 `qc`。读文件失败退出 2。`--format json` 输出汇总、筛选条件、直方图和列出的题目。`--schema` 可以传入，但这条命令不用它。
+
+`list-tags` 按文件顺序逐条列出金标的 `tags`，不打分，也不读预测文件。它不打印 `question`、`source_text`、`evidence_span`、`distractors`、`notes` 和参考答案，也不从题目原文、备注或其他字段编造标签。`tags` 缺失、为 `null` 或不是数组的题目也会占一行。`id`、`company`、`report_period`、`metric` 沿用可选字符串规则：JSON 字符串原样保留，缺失或 `null` 是 JSON `null`，不是字符串时用 `str` 转成字符串。`tags` 是按存储顺序排列的 JSON 数组。`tags` 缺失、为 `null` 或不是数组时，这一行的 `tags` 是 `[]`。数组里的 JSON 字符串原样保留，包括空字符串。`null` 或不是字符串的元素不是标签：跳过，不用 `str` 编造成标签。同一题里重复的字符串仍按原样重复留在该行的数组里。`n_tags` 是这个数组的长度。只有至少有一个非空标签字符串，这一行才算有标签。空数组，或只含空字符串的数组，算没有标签。`n` 是读入的题目数。`n_listed`、`n_with_tags`、`n_without_tags`、`n_tag_occurrences`、`n_distinct_tags` 统计筛完后的行。有标签和没有标签把列出的行分成两半。`n_tag_occurrences` 是这些行上的标签条目总数，同一题里的重复标签和空字符串也计入。`n_distinct_tags` 是非空标签字符串的不同个数。不加筛选时，`n` 等于 `n_listed`。`by_tag` 统计列出的题目里，每个不同标签至少出现一次的题数；同一题把同一个标签写了多次，这个标签只计一次。次数从高到低，次数相同再按标签名升序。没有标签的题目不另开一个 null 桶。`by_prefix` 用同样的方式按前缀计数。标签含有 `:` 时，前缀是第一个 `:` 之前的子串，否则前缀就是整个标签，因此 `boundary`、`calc`、`core` 这些切片仍然看得见。`--company`、`--metric`、`--period`、`--id`、`--tag`、`--prefix`、`--kind`（`with_tags`、`missing_tags`、`boundary`、`core`、`calc`）同时给出时取交集，比较的是已经规范化的字段。`--tag` 保留行内标签数组含有这个精确字符串的题目。`--prefix` 保留任一标签等于该前缀，或以 `前缀 + ":"` 开头的题目。`boundary` 是任一标签等于 `boundary`，或以 `boundary:` 开头。`core` 是任一标签等于 `core`。`calc` 是任一标签等于 `calc`，或以 `calc:` 开头。字段为 `null` 时，不会匹配字符串 `null` 或 `(none)`。筛完没有题目也退出 0，并打印 `no tags`。这是清单，不是门禁：标签缺失仍退出 0，门禁仍是 `qc`。读文件失败退出 2。`--format json` 输出汇总、筛选条件、直方图和列出的题目。`--schema` 可以传入，但这条命令不用它。
 
 `list-sources` 按金标里第一次出现的顺序，为每个不同的 `source_id` 列一行，不打分，也不读预测文件。它不打印 `source_text`，也不打印虚构横幅，只报告 `source_chars`。`source_id` 缺失、为空或不是字符串时并成一行，JSON 里是 `null`，文本里打印 `(none)`。`company` 和 `report_period` 仅当这一组每道题的值都是同一个非空值时才写出，混用或缺失则是 JSON `null`。`consistent` 表示这一组每道题的 `source_text` 相同。缺失或不是字符串的 `source_text` 算同一个值，所以两道都缺原文仍然一致，缺原文和一段字符串则不一致。组内一致且原文是字符串时，`source_chars` 是这段原文的字符数，否则是 `0`。`n` 是读入的题目数。`n_listed`、`n_items`、`n_consistent`、`n_inconsistent`、`n_missing_id` 统计筛完后的来源。`n_items` 是这些来源绑住的金标题数（文本里写作 `bound`）。不加筛选时，`n_listed` 是不同来源的个数，`n_items` 等于 `n`。`n_consistent` 和 `n_inconsistent` 把列出的来源分成一致和不一致。`n_missing_id` 是列出的来源里没有 `source_id` 的行数。`--company`、`--period`、`--source`、`--id`、`--kind`（`consistent`、`inconsistent`、`missing_id`）同时给出时取交集，比较的是来源行。`--source` 和 `--id` 都匹配 `source_id`；两个都给时，必须都对上。筛完没有来源也退出 0，并打印 `no sources`。这是清单，不是门禁，门禁仍是 `qc`。读文件失败退出 2。`--format json` 输出汇总、筛选条件和来源行。`--schema` 可以传入，但这条命令不用它。
 
@@ -97,6 +100,10 @@ python3 -m fin_qa_eval list-conventions --kind null_profit_view
 python3 -m fin_qa_eval list-units
 python3 -m fin_qa_eval list-units --unit CNY_ten_thousand
 python3 -m fin_qa_eval list-units --kind conversion
+python3 -m fin_qa_eval list-tags
+python3 -m fin_qa_eval list-tags --tag core
+python3 -m fin_qa_eval list-tags --prefix boundary
+python3 -m fin_qa_eval list-tags --kind calc
 python3 -m fin_qa_eval list-predictions --pred examples/predictions.jsonl
 python3 -m fin_qa_eval list-predictions --pred examples/predictions.jsonl --kind unknown
 python3 -m fin_qa_eval failures --pred examples/predictions.jsonl
@@ -220,15 +227,16 @@ src/fin_qa_eval/
   list_questions.py   金标题面清单：题目原文和字符数
   list_conventions.py 金标口径清单：scope、basis、profit_view、tax
   list_units.py       金标单位清单：题目单位、参考答案单位、是否换算
+  list_tags.py        金标标签清单：tags，以及 boundary、core、calc 前缀切片
   list_predictions.py 预测覆盖清单：是否在金标中、未知 id、重复 id、拒答
-  cli.py              validate / qc / grade / report / failures / compare / stats / list-items / list-distractors / list-evidence / list-sources / list-references / list-questions / list-conventions / list-units / list-predictions
+  cli.py              validate / qc / grade / report / failures / compare / stats / list-items / list-distractors / list-evidence / list-sources / list-references / list-questions / list-conventions / list-units / list-tags / list-predictions
 ```
 
 报告末尾的改进清单按本次出现的错误类型生成，分成「数据」和「提示词」两节。例如单位错误会要求提示词写出「1亿元 = 10,000万元 = 100百万元」。
 
 ## 测试
 
-GitHub Actions 在 Python 3.10、3.11、3.12 上跑 `pytest`，再跑 `validate`、`qc`、`stats`、`list-evidence`、`list-sources`、`list-references`、`list-questions`、`list-conventions`、`list-units`、`grade`、`failures`、`list-predictions`，并检查坏样本的退出码是 1。CI 不需要密钥。
+GitHub Actions 在 Python 3.10、3.11、3.12 上跑 `pytest`，再跑 `validate`、`qc`、`stats`、`list-evidence`、`list-sources`、`list-references`、`list-questions`、`list-conventions`、`list-units`、`list-tags`、`grade`、`failures`、`list-predictions`，并检查坏样本的退出码是 1。CI 不需要密钥。
 
 ```bash
 pytest
