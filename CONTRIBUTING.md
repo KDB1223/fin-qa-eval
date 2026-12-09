@@ -28,6 +28,8 @@ fin-qa-eval validate && fin-qa-eval qc
 
 `fin-qa-eval list-units` lists each gold item's asked unit and its `reference.unit`, and whether they differ, without grading or reading predictions. It does not print the question, source text, evidence span, distractors, or the reference answer. A missing unit, a missing reference, or a conversion item stays in the inventory and still exits 0.
 
+`fin-qa-eval list-tags` lists each gold item's tags and counts them by tag and by prefix, without grading or reading predictions. It does not print the question, source text, evidence span, distractors, notes, or the reference answer. A missing tags array stays in the inventory and still exits 0.
+
 `fin-qa-eval list-predictions --pred FILE` inventories that prediction file against the gold set (coverage, unknown ids, duplicates, refusals) without grading or writing a score.
 
 `fin-qa-eval failures --pred FILE` lists items that missed full credit, with the gold reference and the prediction that was scored. It exits 0 after a successful inventory, including when every item is full credit (`no failures`). `--fail-under` stays on `grade`.

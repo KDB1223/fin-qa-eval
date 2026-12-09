@@ -1,4 +1,4 @@
-"""Command line for validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-predictions, list-evidence, list-sources, list-references, list-questions, list-conventions, and list-units."""
+"""Command line for validate, qc, grade, report, failures, compare, stats, list-items, list-distractors, list-predictions, list-evidence, list-sources, list-references, list-questions, list-conventions, list-units, and list-tags."""
 
 from __future__ import annotations
 
@@ -21,6 +21,11 @@ from fin_qa_eval.list_conventions import (
     KINDS as CONVENTION_KINDS,
     collect_list_conventions,
     render_list_conventions_text,
+)
+from fin_qa_eval.list_tags import (
+    KINDS as TAG_KINDS,
+    collect_list_tags,
+    render_list_tags_text,
 )
 from fin_qa_eval.list_units import (
     KINDS as UNIT_KINDS,
@@ -80,7 +85,8 @@ def build_parser() -> argparse.ArgumentParser:
             "list-references inventories each gold reference answer (value, display, unit, refusal) without grading. "
             "list-questions inventories each gold item's question text without grading. "
             "list-conventions inventories each gold item's 口径 (scope, basis, profit_view, tax) without grading. "
-            "list-units inventories each gold item's asked unit and reference unit, including conversion items, without grading."
+            "list-units inventories each gold item's asked unit and reference unit, including conversion items, without grading. "
+            "list-tags inventories each gold item's tags without grading."
         ),
     )
     parser.add_argument("--version", action="version", version=f"fin-qa-eval {__version__}")
@@ -557,6 +563,54 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     list_units_cmd.set_defaults(func=cmd_list_units)
+
+    list_tags_cmd = sub.add_parser(
+        "list-tags",
+        help="Inventory each gold item's tags",
+    )
+    _add_data_args(list_tags_cmd, default_data=None)
+    list_tags_cmd.add_argument("--format", choices=("text", "json"), default="text")
+    list_tags_cmd.add_argument(
+        "--company",
+        default=None,
+        help="Keep items whose company matches exactly",
+    )
+    list_tags_cmd.add_argument(
+        "--metric",
+        default=None,
+        help="Keep items whose metric matches exactly",
+    )
+    list_tags_cmd.add_argument(
+        "--period",
+        default=None,
+        help="Keep items whose report_period matches exactly",
+    )
+    list_tags_cmd.add_argument(
+        "--id",
+        dest="item_id",
+        default=None,
+        help="Keep the item with this id",
+    )
+    list_tags_cmd.add_argument(
+        "--tag",
+        default=None,
+        help="Keep items whose tags contain this exact string",
+    )
+    list_tags_cmd.add_argument(
+        "--prefix",
+        default=None,
+        help='Keep items with a tag equal to this prefix or starting with prefix + ":"',
+    )
+    list_tags_cmd.add_argument(
+        "--kind",
+        choices=TAG_KINDS,
+        default=None,
+        help=(
+            "Keep items of this kind: with_tags, missing_tags, "
+            "boundary, core, or calc"
+        ),
+    )
+    list_tags_cmd.set_defaults(func=cmd_list_tags)
     return parser
 
 
@@ -964,6 +1018,35 @@ def cmd_list_units(args: argparse.Namespace, stdout: TextIO) -> int:
         stdout.write("\n")
     else:
         stdout.write(render_list_units_text(payload))
+    return 0
+
+
+def cmd_list_tags(args: argparse.Namespace, stdout: TextIO) -> int:
+    """List gold tags. ``--schema`` is accepted and not loaded.
+
+    Does not grade and does not read a prediction file. Exit 0 after a
+    successful inventory, including a missing tags array and filters that
+    match nothing. Does not print the question, source text, evidence
+    span, distractors, notes, or the reference answer.
+    """
+
+    data_file = _gold(args)
+    payload = collect_list_tags(
+        load_jsonl(data_file),
+        data_name=_display_path(data_file),
+        company=args.company,
+        metric=args.metric,
+        period=args.period,
+        item_id=args.item_id,
+        tag=args.tag,
+        prefix=args.prefix,
+        kind=args.kind,
+    )
+    if args.format == "json":
+        json.dump(payload, stdout, ensure_ascii=False, indent=2)
+        stdout.write("\n")
+    else:
+        stdout.write(render_list_tags_text(payload))
     return 0
 
 
